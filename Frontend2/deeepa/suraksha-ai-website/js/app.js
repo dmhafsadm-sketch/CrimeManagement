@@ -1,8 +1,8 @@
 /* Suraksha AI frontend demo.
    Replace API_BASE and endpoint paths with your Java backend routes.
    Demo data is stored in localStorage only; this is not production authentication. */
-const API_BASE = ""; // Example: "http://localhost:8080/api"
-const USE_DEMO_STORAGE = true;
+const API_BASE = "http://localhost:8080/api"; // Example: "http://localhost:8080/api"
+const USE_DEMO_STORAGE = false;
 
 const pages = ["home","register","login","complaint","track","profile"];
 function showPage(name){
@@ -41,7 +41,7 @@ document.getElementById("registerForm").addEventListener("submit",async e=>{
   delete d.confirmPassword;
   try{
     if(USE_DEMO_STORAGE){const users=getData("sai_users",[]);if(users.some(u=>u.email===d.email)){message("registerMessage","An account with this email already exists in this browser.","error");return}users.push(d);setData("sai_users",users);}
-    else await apiRequest("/citizens/register",{method:"POST",body:JSON.stringify(d)});
+    else await apiRequest("/auth/register",{method:"POST",body:JSON.stringify(d)});
     message("registerMessage","Registration complete. You can now sign in.");form.reset();form.classList.remove("was-validated");
   }catch(err){message("registerMessage",err.message,"error")}
 });
@@ -51,7 +51,7 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
   const d=Object.fromEntries(new FormData(form).entries());
   try{
     if(USE_DEMO_STORAGE){const user=getData("sai_users",[]).find(u=>(u.email===d.identity||u.phone===d.identity)&&u.password===d.password);if(!user){message("loginMessage","No matching demo account. Register first, or connect the Java API.","error");return}setData("sai_current_user",{fullName:user.fullName,email:user.email,phone:user.phone,address:user.address});}
-    else {const result=await apiRequest("/auth/login",{method:"POST",body:JSON.stringify(d)});setData("sai_current_user",result.citizen||result.user);if(result.token)setData("sai_token",result.token);}
+    else {const result=await apiRequest("/auth/login",{method:"POST",body:JSON.stringify({email:d.identity,password:d.password})});setData("sai_current_user",result.citizen||result.user);if(result.token)setData("sai_token",result.token);}
     message("loginMessage","Signed in successfully. Opening your profile.");setTimeout(()=>{history.pushState({page:"profile"},"","#profile");showPage("profile")},650);
   }catch(err){message("loginMessage",err.message,"error")}
 });
@@ -62,7 +62,7 @@ document.getElementById("complaintForm").addEventListener("submit",async e=>{
   const d=Object.fromEntries(new FormData(form).entries());d.reference=refId();d.status="Submitted";d.createdAt=new Date().toISOString();
   try{
     if(USE_DEMO_STORAGE){const list=getData("sai_complaints",[]);list.unshift(d);setData("sai_complaints",list);}
-    else {const result=await apiRequest("/complaints",{method:"POST",body:JSON.stringify(d)});d.reference=result.reference||result.complaintId;}
+    else {const result=await apiRequest("/complaints",{method:"POST",body:JSON.stringify(d)});d.reference=result.id;}
     message("complaintMessage",`Complaint submitted. Your reference number is ${d.reference}. Save it to track progress.`);form.reset();form.classList.remove("was-validated");toast("Complaint submitted successfully.");
   }catch(err){message("complaintMessage",err.message,"error")}
 });
@@ -89,3 +89,5 @@ function renderProfile(){
   target.className="";
   target.innerHTML=complaints.map(c=>`<div class="complaint-row"><div><strong>${escapeHtml(c.category)}</strong><small>${escapeHtml(c.reference)} · ${escapeHtml(c.incidentDate||"Date not provided")}</small></div><span class="status-badge">${escapeHtml(c.status)}</span></div>`).join("");
 }
+
+
